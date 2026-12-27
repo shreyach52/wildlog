@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { resizeToJpeg } from "./image.js";
 
 const API =
   import.meta.env.VITE_API_URL || `http://${window.location.hostname}:5000`;
@@ -63,28 +64,6 @@ const QUESTS = [
   "Find a plant you've walked past a hundred times",
 ];
 
-function resizeToJpeg(file, maxSize = 800, quality = 0.85) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("Could not convert image"))),
-        "image/jpeg",
-        quality
-      );
-    };
-    img.onerror = () => reject(new Error("Could not read image"));
-    img.src = url;
-  });
-}
-
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -129,7 +108,9 @@ function Quests() {
     setDone(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
-    } catch {}
+    } catch {
+      // Quest progress remains available for this session.
+    }
   }
 
   return (
@@ -212,12 +193,19 @@ function LiveApp() {
   const [entries, setEntries] = useState(loadEntries);
 
   useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  function updateEntries(next) {
+    setEntries(next);
     try {
-      localStorage.setItem("wildlog-entries", JSON.stringify(entries));
+      localStorage.setItem("wildlog-entries", JSON.stringify(next));
     } catch {
       setError("Could not save to the journal (storage may be full).");
     }
-  }, [entries]);
+  }
 
   async function handleFile(e) {
     const file = e.target.files[0];
@@ -267,7 +255,7 @@ function LiveApp() {
       thumb,
       date: new Date().toLocaleString(),
     };
-    setEntries([entry, ...entries]);
+    updateEntries([entry, ...entries]);
     setResult(null);
     setPreview(null);
     setThumb(null);
@@ -275,7 +263,7 @@ function LiveApp() {
   }
 
   function deleteEntry(id) {
-    setEntries(entries.filter((en) => en.id !== id));
+    updateEntries(entries.filter((en) => en.id !== id));
   }
 
   return (
