@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { filterJournal, journalBackup } from "./journal.js";
 
 const API =
   import.meta.env.VITE_API_URL || `http://${window.location.hostname}:5000`;
@@ -129,7 +130,9 @@ function Quests() {
     setDone(next);
     try {
       localStorage.setItem(key, JSON.stringify(next));
-    } catch {}
+    } catch {
+      // Quest progress remains available for this session.
+    }
   }
 
   return (
@@ -210,14 +213,28 @@ function LiveApp() {
   const [seconds, setSeconds] = useState(null);
   const [error, setError] = useState("");
   const [entries, setEntries] = useState(loadEntries);
+  const [journalQuery, setJournalQuery] = useState("");
+  const [confidenceFilter, setConfidenceFilter] = useState("all");
+  const visibleEntries = filterJournal(entries, journalQuery, confidenceFilter);
 
-  useEffect(() => {
+  function updateEntries(next) {
+    setEntries(next);
     try {
-      localStorage.setItem("wildlog-entries", JSON.stringify(entries));
+      localStorage.setItem("wildlog-entries", JSON.stringify(next));
     } catch {
       setError("Could not save to the journal (storage may be full).");
     }
-  }, [entries]);
+  }
+
+  function exportJournal() {
+    const blob = new Blob([journalBackup(entries)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "wildlog-journal.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function handleFile(e) {
     const file = e.target.files[0];
@@ -267,7 +284,7 @@ function LiveApp() {
       thumb,
       date: new Date().toLocaleString(),
     };
-    setEntries([entry, ...entries]);
+    updateEntries([entry, ...entries]);
     setResult(null);
     setPreview(null);
     setThumb(null);
@@ -275,7 +292,7 @@ function LiveApp() {
   }
 
   function deleteEntry(id) {
-    setEntries(entries.filter((en) => en.id !== id));
+    updateEntries(entries.filter((en) => en.id !== id));
   }
 
   return (
@@ -330,7 +347,30 @@ function LiveApp() {
       {entries.length === 0 && (
         <p className="sub">Nothing yet. Go find something outside.</p>
       )}
-      {entries.map((en) => (
+      {entries.length > 0 && (
+        <div className="journal-controls">
+          <label>
+            Search journal
+            <input value={journalQuery} onChange={(e) => setJournalQuery(e.target.value)}
+              placeholder="Name, fact or note" />
+          </label>
+          <label>
+            Confidence
+            <select value={confidenceFilter} onChange={(e) => setConfidenceFilter(e.target.value)}>
+              <option value="all">All levels</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <button type="button" onClick={exportJournal}>Export full journal</button>
+          <small aria-live="polite">{visibleEntries.length} of {entries.length} entries</small>
+        </div>
+      )}
+      {entries.length > 0 && visibleEntries.length === 0 && (
+        <p className="sub">No entries match these filters.</p>
+      )}
+      {visibleEntries.map((en) => (
         <article className="entry" key={en.id}>
           {en.thumb && <img src={en.thumb} alt={en.name} />}
           <div>

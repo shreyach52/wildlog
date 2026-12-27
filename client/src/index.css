@@ -131,3 +131,19 @@ img { max-width: 100%; }
   display: block;
 }
 .verdict { font-weight: 600; margin-top: 10px; }
+.journal-controls {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+  margin-bottom: 12px;
+}
+.journal-controls label { display: grid; gap: 4px; font-size: 0.9rem; }
+.journal-controls input, .journal-controls select, .journal-controls button {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #c5d3c5;
+  border-radius: 8px;
+  background: white;
+  color: #1f2a1f;
+}
+.journal-controls button { cursor: pointer; color: #2f6b3a; }
