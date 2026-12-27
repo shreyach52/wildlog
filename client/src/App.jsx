@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { resizeToJpeg } from "./image.js";
 import { filterJournal, journalBackup } from "./journal.js";
 
 const API =
@@ -63,28 +64,6 @@ const QUESTS = [
   "Find the smallest flower you can",
   "Find a plant you've walked past a hundred times",
 ];
-
-function resizeToJpeg(file, maxSize = 800, quality = 0.85) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("Could not convert image"))),
-        "image/jpeg",
-        quality
-      );
-    };
-    img.onerror = () => reject(new Error("Could not read image"));
-    img.src = url;
-  });
-}
 
 function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -216,6 +195,12 @@ function LiveApp() {
   const [journalQuery, setJournalQuery] = useState("");
   const [confidenceFilter, setConfidenceFilter] = useState("all");
   const visibleEntries = filterJournal(entries, journalQuery, confidenceFilter);
+
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
 
   function updateEntries(next) {
     setEntries(next);
